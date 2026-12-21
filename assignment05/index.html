@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>T05 인수인계 비교 보고서</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="report.css">
+</head>
+<body>
+<header class="top">
+  <h1>T05 · 인수인계 비교 보고서</h1>
+  <p class="muted">두 AI 세션이 같은 고정 검사 10개를 이어받아 통과시킨 과정을 숫자로 비교합니다. 대화 전문은 싣지 않습니다.</p>
+  <p id="integrity" class="badge" role="status">무결성 검사 중…</p>
+  <p><a class="btn" href="../assignment04/index.html">개선된 상황판 열기 →</a></p>
+</header>
+<main class="wrap">
+  <section class="card" aria-labelledby="h-cmp">
+    <h2 id="h-cmp">1. 블라인드 비교 <span class="tag">세션 이름만 표시</span></h2>
+    <div class="tablewrap"><table id="cmp"></table></div>
+    <p class="rule"><b>다음 작업의 도구 선택 기준:</b> <span id="rule"></span></p>
+  </section>
+  <section class="card" aria-labelledby="h-fix">
+    <h2 id="h-fix">2. 고정 검사 10개</h2>
+    <p class="muted" id="fixmeta"></p>
+    <div class="tablewrap"><table id="fix"></table></div>
+  </section>
+  <section class="card" aria-labelledby="h-log">
+    <h2 id="h-log">3. 작업 기록 순서</h2>
+    <ol id="log" class="log"></ol>
+  </section>
+  <section class="card" aria-labelledby="h-how">
+    <h2 id="h-how">4. 확인 방법</h2>
+    <ol class="how">
+      <li><b>어디로 가나요:</b> 이 보고서 주소를 새 시크릿 창에서 엽니다(로그인 없음).</li>
+      <li><b>무엇을 하나요:</b> ① 위쪽 무결성 배지와 비교표를 봅니다. ② 「고정 검사 10개」와 아래 인수인계 문서 전문을 봅니다. ③ 「개선된 상황판 열기」를 눌러 일별 기록의 추이 그래프를 봅니다.</li>
+      <li><b>무엇이 보이면 통과:</b> 배지에 「무결성 2/2 일치」, 세션 A 0/10 → 세션 B 10/10, 그래프의 점마다 날짜와 값이 보입니다.</li>
+      <li><b>안 될 때:</b> 로그인 창이 뜨거나, 배지가 「불일치」이거나, 비교표에 모델·서비스 이름이 보이거나, 그래프가 비어 있으면 실패입니다.</li>
+    </ol>
+  </section>
+  <section class="card" aria-labelledby="h-ho">
+    <h2 id="h-ho">5. 인수인계 문서 전문 <span class="tag">7개 항목</span></h2>
+    <p class="muted mono small" id="hometa"></p>
+    <pre id="handoff" class="mono"></pre>
+  </section>
+</main>
+<script type="module" src="report.js"></script>
+</body>
+</html>
