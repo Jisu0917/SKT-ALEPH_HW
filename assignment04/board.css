@@ -174,6 +174,19 @@ td.num{font-size:15px;font-weight:700}
 .labctl{display:flex;flex-direction:column;gap:10px}
 .labview{display:flex;flex-direction:column;gap:12px;border:1.5px dashed rgba(242,179,61,.4);border-radius:14px;padding:14px;min-width:0}
 
+/* 날짜별 추이 그래프 */
+.trend{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--night)}
+.trendscroll{overflow-x:auto;display:flex}
+.trendsvg{display:block;flex:none;margin-inline:auto;overflow:visible}
+.trendsvg .ax{stroke:var(--line2);stroke-width:1}
+.trendsvg .ln{stroke:var(--blue);stroke-width:2;stroke-linejoin:round}
+.trendsvg .pt circle{fill:var(--honey);stroke:var(--night);stroke-width:2}
+.trendsvg .pt:focus-visible{outline:none}
+.trendsvg .pt:focus-visible circle,.trendsvg .pt:hover circle{stroke:var(--ink)}
+.trendsvg text{font-family:var(--mono);fill:var(--ink)}
+.trendsvg .tv{font-size:13px;font-weight:700}
+.trendsvg .td{font-size:11px;fill:var(--muted)}
+
 @media (max-width:900px){
   .two,.cols3,.labgrid,.herogrid,.herogrid.small{grid-template-columns:minmax(0,1fr)}
   .facts{grid-template-columns:minmax(0,1fr)}
