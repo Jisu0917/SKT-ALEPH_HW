@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "scripts": { "test:t05": "node --test assignment04/test/trend.e2e.cjs" },
+  "devDependencies": { "playwright": "1.66.1" }
+}
