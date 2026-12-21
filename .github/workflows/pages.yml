@@ -1,0 +1,63 @@
+name: Publish assignments
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 0 * * *'
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: assignment-pages
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test assignment03/test/*.test.mjs
+      - run: node --test assignment04/test/*.test.mjs
+  fetch:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash assignment04/tools/data-branch.sh checkout
+      - run: node assignment04/tools/fetch-daily.mjs _data
+      - run: bash assignment04/tools/data-branch.sh push
+  deploy:
+    needs: [test, fetch]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: data
+        run: bash assignment04/tools/data-branch.sh checkout | tee -a "$GITHUB_OUTPUT"
+      - name: Assemble site and inject daily ledger
+        run: node scripts/build.mjs _site _data
+        env:
+          BOARD_DATA_SHA: ${{ steps.data.outputs.sha }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

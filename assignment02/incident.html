@@ -1,0 +1,392 @@
+<!doctype html>
+<!-- 창과 방패 (Spear & Shield) · Copyright (c) 2026 Jisu0917. All rights reserved. 무단 복제·수정·재배포 금지 — LICENSE 참고 -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>사건 조사실 · 창과 방패</title>
+<meta name="description" content="창과 방패 — 가상 ubuntu-arena에서 창은 보석까지의 길을 찾고, 방패는 관제탑에서 실시간으로 막는 3D 작전실.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="incident.css">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="playkit.js" defer></script>
+<script src="incident.js" defer></script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div class="vignette" id="vignette"></div>
+
+<!-- 상단 바 -->
+<div class="top">
+  <button class="pill" id="back" type="button">← 나가기</button>
+  <div class="brand"><span class="s">사건</span><span class="h">조사실</span></div>
+  <div class="hud" id="hud"></div>
+  <button class="pill ico" id="sound" type="button" aria-label="소리">🔊</button>
+  <button class="pill ico" id="motionBtn" type="button" aria-label="움직임 줄이기" title="움직임 줄이기">🎞</button>
+  <button class="pill ico" id="fs" type="button" aria-label="전체화면">⛶</button>
+</div>
+
+<!-- 임무 HUD (진행 중에만) -->
+<div class="mhud" id="mhud" hidden>
+  <div class="mtitle" id="mtitle"></div>
+  <div class="meter"><span id="meterLbl"></span><div class="track"><div class="fill" id="meterFill"></div></div><b id="meterNum"></b></div>
+  <ul class="goals" id="goals"></ul>
+  <div class="mguide" id="mguide" hidden></div>
+  <div class="pvp-opp" id="pvpOpp" hidden></div>
+  <div class="mbtns">
+    <button class="pill" id="pauseBtn" type="button" title="일시정지 (Esc)">⏸ 일시정지</button>
+    <button class="pill" id="hintBtn" type="button">💡 힌트</button>
+    <button class="pill" id="playbookBtn" type="button" title="공격 전략서 — 전술·명령 구문 참조" hidden>📖 전략서</button>
+    <button class="pill" id="quitBtn" type="button">임무 포기</button>
+  </div>
+</div>
+
+<!-- 힌트 (누르면 접힘) -->
+<button class="hintbox" id="hintBox" type="button" hidden aria-label="힌트 닫기"></button>
+
+<!-- 도구 독 -->
+<div class="dock" id="dock" hidden>
+  <button class="tool" id="openFiles" type="button"><span>📁</span>파일</button>
+  <button class="tool" id="openTerm" type="button"><span>💻</span>터미널</button>
+  <button class="tool" id="openNet" type="button"><span>🗺️</span>네트워크</button>
+  <button class="tool" id="openSoc" type="button"><span>🗼</span>관제탑</button>
+  <button class="tool" id="openBurp" type="button" hidden><span>🔥</span>BurpSuite</button>
+  <button class="tool" id="openShark" type="button" hidden><span>🦈</span>Wireshark</button>
+  <button class="tool" id="openBrowser" type="button" hidden><span>🦊</span>브라우저</button>
+  <button class="tool" id="openZap" type="button" hidden><span>⚡</span>ZAP</button>
+  <button class="tool" id="openSkip" type="button" hidden><span>🐟</span>Skipfish</button>
+  <button class="tool" id="openMsf" type="button" hidden><span>💀</span>Metasploit</button>
+</div>
+
+<!-- 파일 탐색기 -->
+<section class="win" id="winFiles" hidden aria-label="파일 탐색기">
+  <header><span>📁 파일 · ubuntu-arena</span><button class="wmax" data-max="winFiles" type="button" aria-label="최대화">□</button><button class="x" data-close="winFiles" type="button" aria-label="닫기">✕</button></header>
+  <div class="crumbs" id="crumbs"></div>
+  <div class="fgrid" id="fgrid"></div>
+  <div class="fview" id="fview" hidden></div>
+  <div class="cmdtip" id="cmdtip"></div>
+</section>
+
+<!-- 터미널 -->
+<section class="win term" id="winTerm" hidden aria-label="터미널">
+  <header><span id="termTitle">Terminal</span><button class="wmax" data-max="winTerm" type="button" aria-label="최대화">□</button><button class="x" data-close="winTerm" type="button" aria-label="닫기">✕</button></header>
+  <span class="rz tl" title="끌어서 크기 조절 · 두 번 누르면 기본 크기" aria-hidden="true"></span><span class="rz br" title="끌어서 크기 조절 · 두 번 누르면 기본 크기" aria-hidden="true"></span>
+  <pre id="tout"></pre>
+  <div class="chips" id="chips" aria-label="자주 쓰는 명령"></div>
+  <div class="mkeys" id="mkeys" aria-label="모바일 입력 보조 키" hidden></div>
+  <form id="tform"><div class="prompt-top" id="tpromptTop"></div><div class="prompt-row"><span class="prompt" id="tprompt"></span><input id="tin" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="send" aria-label="명령 입력"></div></form>
+</section>
+
+<!-- 네트워크 맵 -->
+<section class="win net" id="winNet" hidden aria-label="네트워크 토폴로지">
+  <header><span>🗺️ 네트워크 토폴로지</span><button class="wmax" data-max="winNet" type="button" aria-label="최대화">□</button><button class="x" data-close="winNet" type="button" aria-label="닫기">✕</button></header>
+  <svg class="netsvg" id="netsvg" viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="ninfo" id="ninfo"></div>
+</section>
+
+<!-- 관제탑 -->
+<section class="win soc" id="winSoc" hidden aria-label="보안 관제탑">
+  <header><span>🗼 보안 관제탑 · SIEM 타임라인</span><button class="wmax" data-max="winSoc" type="button" aria-label="최대화">□</button><button class="x" data-close="winSoc" type="button" aria-label="닫기">✕</button></header>
+  <div class="sfilter" id="sfilter">
+    <button class="on" data-src="all">전체</button>
+    <button data-src="auth">auth.log</button>
+    <button data-src="access">access.log</button>
+    <button data-src="syslog">syslog</button>
+    <button data-src="ids">IDS</button>
+    <button data-src="edr">EDR</button>
+    <button data-src="siem">SIEM</button>
+    <button data-src="netflow">NetFlow</button>
+  </div>
+  <div class="slog" id="slog"></div>
+  <div class="sioc" id="sioc" hidden>
+    <div class="sioc-head">📌 위협 지표 (IOC)</div>
+    <div class="sioc-list" id="siocList"></div>
+  </div>
+  <div class="sact" id="sact"></div>
+</section>
+
+<!-- BurpSuite -->
+<section class="win burp" id="winBurp" hidden aria-label="BurpSuite Proxy">
+  <header><span>🔥 BurpSuite Proxy</span><button class="wmax" data-max="winBurp" type="button" aria-label="최대화">□</button><button class="x" data-close="winBurp" type="button" aria-label="닫기">✕</button></header>
+  <div class="burp-tabs" id="burpTabs">
+    <button class="btab on" data-bt="proxy">Proxy</button>
+    <button class="btab" data-bt="history">HTTP History</button>
+  </div>
+  <div class="burp-proxy" id="burpProxy">
+    <div class="burp-intercept" id="burpIntercept">
+      <div class="burp-toggle"><button class="burp-btn" id="burpToggle" type="button">Intercept is off</button><button class="burp-btn" id="burpForward" type="button" disabled>Forward</button><button class="burp-btn drop" id="burpDrop" type="button" disabled>Drop</button></div>
+      <div class="burp-req" id="burpReq"><span class="burp-empty">가로챈 요청이 없습니다</span></div>
+    </div>
+    <div class="burp-cookies" id="burpCookies">
+      <div class="burp-clbl">Cookie Jar</div>
+      <table class="burp-ctable" id="burpCTable"><thead><tr><th>Name</th><th>Value</th><th></th></tr></thead><tbody id="burpCBody"></tbody></table>
+    </div>
+  </div>
+  <div class="burp-history" id="burpHistory" hidden>
+    <table class="burp-htable"><thead><tr><th>#</th><th>Method</th><th>URL</th><th>Status</th><th>Length</th></tr></thead><tbody id="burpHBody"></tbody></table>
+  </div>
+</section>
+
+<!-- Wireshark -->
+<section class="win shark" id="winShark" hidden aria-label="Wireshark">
+  <header><span>🦈 Wireshark · Network Analyzer</span><button class="wmax" data-max="winShark" type="button" aria-label="최대화">□</button><button class="x" data-close="winShark" type="button" aria-label="닫기">✕</button></header>
+  <div class="shark-filter">
+    <input class="shark-fin" id="sharkFilter" placeholder="Display Filter (예: http.cookie, tcp.port == 22, ftp)" autocomplete="off" spellcheck="false">
+    <button class="shark-apply" id="sharkApply" type="button">Apply</button>
+  </div>
+  <div class="shark-list" id="sharkList">
+    <table class="shark-table"><thead><tr><th>No.</th><th>Time</th><th>Source</th><th>Destination</th><th>Protocol</th><th>Info</th></tr></thead><tbody id="sharkBody"></tbody></table>
+  </div>
+  <div class="shark-detail" id="sharkDetail"><span class="shark-empty">패킷을 선택하면 상세 정보가 표시됩니다</span></div>
+</section>
+
+<!-- OWASP ZAP -->
+<section class="win zap" id="winZap" hidden aria-label="OWASP ZAP">
+  <header><span>⚡ ZAP by Checkmarx 2.17.1</span><button class="wmax" data-max="winZap" type="button" aria-label="최대화">□</button><button class="x" data-close="winZap" type="button" aria-label="닫기">✕</button></header>
+  <div class="zap-menu"><span class="zm-item">File</span><span class="zm-item">Edit</span><span class="zm-item">View</span><span class="zm-item">Analyse</span><span class="zm-item">Report</span><span class="zm-item zm-has-sub" id="zapToolsMenu">Tools<div class="zm-dropdown" id="zapToolsDrop"><div class="zm-opt" data-tool="spider">🕷 Spider...</div><div class="zm-opt" data-tool="activescan">🔍 Active Scan...</div></div></span><span class="zm-item">Import</span><span class="zm-item">Export</span><span class="zm-item">Online</span><span class="zm-item">Help</span></div>
+  <div class="zap-body">
+    <div class="zap-sites" id="zapSites">
+      <div class="zap-stitle">Sites</div>
+      <div class="zap-tree" id="zapTree"><span class="zt-empty">스캔 후 사이트 트리가 표시됩니다</span></div>
+    </div>
+    <div class="zap-main">
+      <div class="zap-tabs" id="zapTabs">
+        <button class="ztab on" data-zt="scan">Quick Start</button>
+        <button class="ztab" data-zt="alerts">Alerts</button>
+        <button class="ztab" data-zt="history">History</button>
+        <button class="ztab" data-zt="spider" id="zapSpiderTab" hidden>🕷 Spider</button>
+        <button class="ztab" data-zt="ascan" id="zapAscanTab" hidden>🔍 Active Scan</button>
+      </div>
+      <div class="zap-scan" id="zapScan">
+        <div class="zap-scanform">
+          <label>URL to attack:</label>
+          <div class="zap-urlinput"><input class="zap-url" id="zapUrl" placeholder="http://ubuntu-arena" autocomplete="off" spellcheck="false"><button class="zap-attack" id="zapAttack" type="button">⚡ Attack</button><button class="zap-stop" id="zapStop" type="button" disabled>Stop</button></div>
+          <div class="zap-progress" id="zapProgress"><span class="zap-plbl">Progress:</span><span class="zap-pval" id="zapPval">Not started</span><div class="zap-bar" id="zapBar"><div class="zap-fill" id="zapFill"></div></div></div>
+        </div>
+      </div>
+      <div class="zap-alerts" id="zapAlerts" hidden>
+        <div class="zap-alist" id="zapAlist"></div>
+        <div class="zap-adetail" id="zapAdetail"><span class="zt-empty">취약점을 선택하면 상세 정보가 표시됩니다</span></div>
+      </div>
+      <div class="zap-history" id="zapHistory" hidden>
+        <table class="zap-htable"><thead><tr><th>ID</th><th>Method</th><th>URL</th><th>Code</th><th>RTT</th><th>Alert</th></tr></thead><tbody id="zapHBody"></tbody></table>
+      </div>
+      <div class="zap-spider" id="zapSpider" hidden>
+        <div class="zap-sphead"><div class="zap-sprow"><label>URL:</label><input class="zap-url" id="zapSpiderUrl" placeholder="http://ubuntu-arena" autocomplete="off" spellcheck="false"><button class="zap-attack" id="zapSpiderStart" type="button">Start</button><button class="zap-stop" id="zapSpiderStop" type="button" disabled>Stop</button></div><div class="zap-progress"><span class="zap-plbl">Progress:</span><span class="zap-pval" id="zapSpPval">Not started</span><div class="zap-bar"><div class="zap-fill" id="zapSpFill"></div></div></div></div>
+        <table class="zap-sptable"><thead><tr><th>URL</th><th>Method</th><th>Status</th><th>Reason</th></tr></thead><tbody id="zapSpBody"></tbody></table>
+      </div>
+      <div class="zap-ascan" id="zapAscan" hidden>
+        <div class="zap-sphead"><div class="zap-sprow"><label>URL:</label><input class="zap-url" id="zapAscanUrl" placeholder="http://ubuntu-arena" autocomplete="off" spellcheck="false"><button class="zap-attack" id="zapAscanStart" type="button">Start</button><button class="zap-stop" id="zapAscanStop" type="button" disabled>Stop</button></div><div class="zap-progress"><span class="zap-plbl">Progress:</span><span class="zap-pval" id="zapAsPval">Not started</span><div class="zap-bar"><div class="zap-fill" id="zapAsFill"></div></div></div></div>
+        <table class="zap-sptable"><thead><tr><th>URL</th><th>Attack</th><th>Status</th><th>Alerts</th></tr></thead><tbody id="zapAsBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+  <div class="zap-status">Alerts <span class="zs-high" id="zsHigh">0</span> <span class="zs-med" id="zsMed">0</span> <span class="zs-low" id="zsLow">0</span> <span class="zs-info" id="zsInfo">0</span> &nbsp; Main Proxy: localhost:8080</div>
+</section>
+
+<!-- Skipfish Scanner -->
+<section class="win skipfish" id="winSkip" hidden aria-label="Skipfish Scanner">
+  <header><span>🐟 skipfish 2.10b</span><button class="wmax" data-max="winSkip" type="button" aria-label="최대화">□</button><button class="x" data-close="winSkip" type="button" aria-label="닫기">✕</button></header>
+  <div class="sf-tabs">
+    <button class="sf-tab on" data-st="scan">Scan</button>
+    <button class="sf-tab" data-st="report">Report</button>
+  </div>
+  <div class="sf-scan" id="sfScan">
+    <div class="sf-form">
+      <div class="sf-row"><label>Target URL:</label><input class="sf-url" id="sfUrl" placeholder="http://ubuntu-arena" autocomplete="off" spellcheck="false"><button class="sf-start" id="sfStart" type="button">Start Scan</button><button class="sf-stop-btn" id="sfStop" type="button" disabled>Stop</button></div>
+      <div class="sf-row"><label>Output dir:</label><input class="sf-url" id="sfOutDir" value="Desktop/skipfish_res/" readonly></div>
+    </div>
+    <div class="sf-terminal" id="sfTerminal">
+      <div class="sf-line sf-green">skipfish version 2.10b by lcamtu@google.com</div>
+      <div class="sf-line sf-await">Waiting for scan to start...</div>
+    </div>
+  </div>
+  <div class="sf-report" id="sfReport" hidden>
+    <div class="sf-rpt-head">
+      <div class="sf-logo">skipfish</div>
+      <div class="sf-meta"><span>Scanner version: <b>2.10b</b></span><span>Scan date: <b id="sfDate">-</b></span><span>Total time: <b id="sfTime">-</b></span></div>
+    </div>
+    <div class="sf-section" id="sfCrawl">
+      <h3 class="sf-stitle" data-sf-toggle="sfCrawlBody">Crawl results: <i>click to expand</i></h3>
+      <div class="sf-sbody" id="sfCrawlBody" hidden></div>
+    </div>
+    <div class="sf-section" id="sfDocTypes">
+      <h3 class="sf-stitle" data-sf-toggle="sfDocBody">Document type overview: <i>click to expand</i></h3>
+      <div class="sf-sbody" id="sfDocBody" hidden></div>
+    </div>
+    <div class="sf-section" id="sfIssues">
+      <h3 class="sf-stitle" data-sf-toggle="sfIssueBody">Issue type overview: <i>click to expand</i></h3>
+      <div class="sf-sbody" id="sfIssueBody"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Metasploit Framework -->
+<section class="win msf" id="winMsf" hidden aria-label="Metasploit Framework">
+  <header><span>💀 Metasploit Framework Console</span><button class="wmax" data-max="winMsf" type="button" aria-label="최대화">□</button><button class="x" data-close="winMsf" type="button" aria-label="닫기">✕</button></header>
+  <div class="msf-banner" id="msfBanner"></div>
+  <div class="msf-out" id="msfOut"></div>
+  <form class="msf-form" id="msfForm"><span class="msf-prompt" id="msfPrompt">msf6 &gt;</span><input class="msf-in" id="msfIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="msfconsole 입력"></form>
+</section>
+
+<!-- 가상 브라우저 (Firefox ESR 스타일) -->
+<section class="win browser" id="winBrowser" hidden aria-label="웹 브라우저">
+  <header><span>🦊 Firefox ESR</span><button class="wmax" data-max="winBrowser" type="button" aria-label="최대화">□</button><button class="x" data-close="winBrowser" type="button" aria-label="닫기">✕</button></header>
+  <div class="br-tabs"><div class="br-tab on"><span class="br-tabfav">🌐</span><span class="br-tabttl" id="brTabTitle">새 탭</span><span class="br-tabx">✕</span></div><div class="br-newtab">+</div></div>
+  <div class="br-toolbar">
+    <button class="br-nav" id="brBack" type="button" title="뒤로" aria-label="뒤로">◀</button>
+    <button class="br-nav" id="brFwd" type="button" title="앞으로" aria-label="앞으로">▶</button>
+    <button class="br-nav" id="brReload" type="button" title="새로고침" aria-label="새로고침">⟳</button>
+    <div class="br-addr"><span class="br-scheme" id="brScheme" title="이 연결은 암호화되지 않았습니다">⚠</span><input class="br-url" id="brUrl" placeholder="주소를 입력하거나 검색" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="주소창"></div>
+    <button class="br-src-toggle" id="brSrcToggle" type="button" title="페이지 소스 보기 (Ctrl+U)">&lt;/&gt; 소스</button>
+  </div>
+  <div class="br-view" id="brView"></div>
+  <div class="br-statusbar" id="brStatus"></div>
+</section>
+
+<!-- 드래곤 배경 애니메이션 -->
+<div class="dragon-bg" id="dragonBg" aria-hidden="true">
+  <svg class="dragon-svg" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="dglow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#4ef34e" stop-opacity=".15"/><stop offset="100%" stop-color="#4ef34e" stop-opacity="0"/></radialGradient>
+      <filter id="dblur"><feGaussianBlur stdDeviation="2"/></filter>
+    </defs>
+    <circle cx="200" cy="200" r="180" fill="url(#dglow)"/>
+    <g class="dragon-body" fill="none" stroke="#4ef34e" stroke-width="1.5" stroke-linecap="round" opacity=".25" filter="url(#dblur)">
+      <path class="d-spine" d="M200 80 Q220 120 210 160 Q200 200 220 240 Q240 280 200 320"/>
+      <path class="d-wing-l" d="M200 140 Q150 100 100 120 Q80 130 90 160 Q100 180 160 170 Q180 165 200 160"/>
+      <path class="d-wing-r" d="M210 140 Q260 100 310 120 Q330 130 320 160 Q310 180 250 170 Q230 165 210 160"/>
+      <path class="d-horn-l" d="M195 85 Q180 50 170 40"/>
+      <path class="d-horn-r" d="M205 85 Q220 50 230 40"/>
+      <path class="d-tail" d="M200 320 Q180 350 160 360 Q140 365 150 350"/>
+      <circle class="d-eye-l" cx="190" cy="100" r="3" fill="#4ef34e" stroke="none"/>
+      <circle class="d-eye-r" cx="215" cy="100" r="3" fill="#4ef34e" stroke="none"/>
+      <path class="d-jaw" d="M190 110 Q200 125 215 110"/>
+      <path class="d-claw-l" d="M160 170 Q155 185 145 190 M160 170 Q165 190 158 195"/>
+      <path class="d-claw-r" d="M250 170 Q255 185 265 190 M250 170 Q245 190 252 195"/>
+    </g>
+  </svg>
+</div>
+
+<!-- 임무 선택 -->
+<div class="modal" id="lobby">
+  <div class="sheet lobby">
+    <h2>작전을 고르세요</h2>
+    <p class="sub">창은 보석까지의 길을 찾고, 방패는 그 길을 막아요. 쉬운 단계부터 차례로 열려요.</p>
+    <div class="announce" id="announce" hidden></div>
+    <div class="resume" id="resume" hidden></div>
+    <div class="cols" id="lobbyCols">
+      <div><h3 class="r">🗡️ 창 · 침투 작전</h3><div class="cards" id="redCards"></div></div>
+      <div><h3 class="b">🛡️ 방패 · 관제/대응 작전</h3><div class="cards" id="blueCards"></div></div>
+    </div>
+    <div class="s2row" id="s2Row"></div>
+    <div class="subpick" id="subPick" hidden>
+      <div class="subpick-head"><button class="btn" id="subPickBack" type="button">← 뒤로</button><h3 id="subPickTitle"></h3></div>
+      <div class="cards subpick-body" id="subPickBody"></div>
+    </div>
+    <div class="lobbyfoot"><span class="lf"><button class="pill pvpbtn" id="pvpBtn" type="button">⚔️ 온라인 대전</button><button class="pill" id="forgeBtn" type="button">🏰 도전장 만들기</button><button class="pill" id="recvBtn" type="button">✉️ 도전장 받기</button></span><span class="lf"><button class="pill howto" id="howtoBtn" type="button">❓ 사용법</button><button class="pill" id="guideBtn" type="button">📖 킬체인 해설집</button><button class="pill" id="stratBtn" type="button" onclick="window.open('strategy.html','_blank')">📜 전략서</button><button class="pill" id="trophyBtn" type="button">🎖️ 전리품</button><button class="pill" id="recBtn" type="button">📊 플레이 기록</button><button class="pill" id="motionLobby" type="button"></button></span></div>
+    <p class="savenote">💾 이 브라우저에 자동 저장돼요 — 진행 중인 작전(이어하기) · 클리어 기록 · 전리품·배운 것 · 통찰 토큰 · 난이도 · 플레이 기록. <button class="linkbtn" id="resetSave" type="button">저장 초기화</button></p>
+    <p class="copy">© 2026 Jisu0917 · All rights reserved · <a href="https://github.com/Jisu0917/spear-and-shield/blob/main/LICENSE" target="_blank" rel="noopener">무단 복제·재배포 금지</a></p>
+  </div>
+</div>
+
+<!-- 온보딩: 환영 / 진영 선택 -->
+<div class="modal" id="onboard" hidden><div class="sheet onbpanel">
+  <h2 id="onbTitle">사건 조사실에 오신 걸 환영해요</h2>
+  <p class="sub" id="onbSub">가상의 회사 서버에서 벌어지는 모의 공방전이에요. 어느 쪽부터 배워 볼까요? (언제든 아래 <b>❓ 사용법</b>에서 다시 볼 수 있어요)</p>
+  <div class="onb-choices">
+    <button class="onb-choice r" id="onbRed" type="button"><span class="oc-ic">🗡️</span><b>창 배우기</b><small>침투 — 터미널·도구로 보석(flag)까지 가는 길을 찾아요</small></button>
+    <button class="onb-choice b" id="onbBlue" type="button"><span class="oc-ic">🛡️</span><b>방패 배우기</b><small>관제 — 실시간 로그를 읽고 침입을 손으로 막아요</small></button>
+  </div>
+  <div class="row"><button class="btn" id="onbSkip" type="button">건너뛰기 — 바로 시작</button></div>
+</div></div>
+
+<!-- 온보딩: 단계별 튜토리얼 -->
+<div class="modal" id="tour" hidden><div class="sheet tourpanel">
+  <div class="tour-head"><span class="tour-badge" id="tourBadge"></span><span class="tour-count" id="tourCount"></span><button class="tour-x" id="tourX" type="button" aria-label="튜토리얼 닫기">✕</button></div>
+  <h2 id="tourTitle"></h2>
+  <div class="tour-mock" id="tourMock"></div>
+  <p class="tour-body" id="tourBody"></p>
+  <div class="tour-dots" id="tourDots"></div>
+  <div class="row tour-nav"><button class="btn" id="tourPrev" type="button">← 이전</button><button class="btn main" id="tourNext" type="button">다음 →</button></div>
+</div></div>
+
+<!-- 경로 선택 -->
+<div class="modal" id="pathSel" hidden><div class="sheet pspanel">
+  <h2>공격 경로 선택</h2>
+  <p class="sub">랜덤 또는 원하는 킬체인을 골라 시작하세요.</p>
+  <div class="ps-sec"><h3>외부 공격 경로</h3><div class="ps-opts" id="psExt"></div></div>
+  <div class="ps-sec"><h3>내부 권한 상승</h3><div class="ps-opts" id="psFlaw"></div></div>
+  <div class="row"><button class="btn main" id="psGo" type="button">🎲 랜덤 시작</button><button class="btn" id="psBack" type="button">돌아가기</button></div>
+</div></div>
+
+<!-- 작전 브리핑 -->
+<div class="modal" id="brief" hidden><div class="sheet bpanel"><div class="btag" id="bTag"></div><h2 id="bTitle"></h2><p class="btext" id="bText"></p><ul class="bhow" id="bHow"></ul><div class="diffsel" id="diffSel"><span class="dlbl">난이도</span><div class="dopts" id="dOpts"></div><div class="dhint" id="dHint"></div></div><div class="row"><button class="btn main" id="bGo" type="button">작전 개시 ▶</button><button class="btn" id="bBack" type="button">돌아가기</button></div></div></div>
+
+<!-- 도전장: 요새 꾸미기 / 코드 입력 -->
+<div class="modal" id="forge" hidden><div class="sheet fpanel">
+  <h2>🏰 도전장 만들기</h2>
+  <p class="sub">허술한 서버를 맡았어요. 예산이 모자라 전부 막을 순 없어요 — 어디를 막고(🔒), 어디에 가짜 비번을 심고(🍯), 어디를 남길지(🔓) 골라 친구에게 도전장을 보내세요.</p>
+  <div class="fhead"><b id="fOrg"></b><button class="pill" id="fReroll" type="button">🎲 다른 서버</button><span class="fbudget" id="fBudget"></span></div>
+  <div class="fcols">
+    <div><h3>🔑 비번이 새는 곳</h3><div class="frows" id="fLeaks"></div></div>
+    <div><h3>⬆️ 권한 허점</h3><div class="frows" id="fFlaws"></div></div>
+  </div>
+  <div class="fmsg" id="fMsg" role="status"></div>
+  <div class="fout"><div><small id="fSum"></small><code id="fCode"></code></div><button class="btn" id="fCopy" type="button">코드 복사</button><button class="btn" id="fLink" type="button">링크 복사</button></div>
+  <div class="row"><button class="btn main" id="fTry" type="button">직접 공략해 보기 ▶</button><button class="btn" id="fClose" type="button">닫기</button></div>
+</div></div>
+<!-- 온라인 대전 -->
+<div class="modal" id="pvpModal" hidden><div class="sheet pvpanel">
+  <h2>⚔️ 온라인 대전</h2>
+  <p class="sub">같은 사건을 동시에 — 한 명은 창으로 공격, 한 명은 방패로 방어해요.</p>
+  <div class="pvp-body" id="pvpBody">
+    <div class="pvp-tabs">
+      <div class="pvp-sec"><h3>방 만들기</h3><p class="pvp-hint">진영을 고르면 코드가 나와요</p>
+        <div class="pvp-sides"><button class="pvp-side" data-s="red" type="button">🗡️ 창</button><button class="pvp-side" data-s="blue" type="button">🛡️ 방패</button></div>
+      </div>
+      <div class="pvp-or">또는</div>
+      <div class="pvp-sec"><h3>방 참가</h3><p class="pvp-hint">상대에게 받은 코드를 넣으세요</p>
+        <form id="pvpJoinForm" class="pvp-jf"><input id="pvpIn" class="cin" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="코드 4자리"><button class="btn main" type="submit">참가</button></form>
+      </div>
+    </div>
+  </div>
+  <div class="pvp-wait" id="pvpWait" hidden>
+    <div class="pvp-my" id="pvpMy"></div>
+    <div class="pvp-code" id="pvpCodeDisp"></div>
+    <div class="pvp-status" id="pvpStatus">상대를 기다리는 중…</div>
+  </div>
+  <div class="row"><button class="btn" id="pvpClose" type="button">닫기</button></div>
+</div></div>
+
+<div class="modal" id="recv" hidden><div class="sheet rpanel">
+  <h2>✉️ 도전장 받기</h2>
+  <p class="sub">친구에게 받은 9자리 코드를 넣으면, 친구가 꾸민 서버에 창으로 침투해요.</p>
+  <form id="cForm"><input id="cIn" class="cin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXXX-XXXX" aria-label="도전장 코드"><div class="fmsg" id="cMsg" role="status"></div>
+  <div class="row"><button class="btn main" type="submit">도전 ▶</button><button class="btn" id="cClose" type="button">닫기</button></div></form>
+</div></div>
+
+<!-- 결과 / 보상 / 전리품 -->
+<div class="modal" id="result" hidden><div class="sheet rpanel"><div class="seal" id="rSeal"></div><h2 id="rTitle"></h2><p class="sub" id="rSub"></p><div class="stats" id="rStats"></div><div class="drops" id="rDrops"></div><div class="lesson" id="rLesson"></div><div class="chain" id="rChain" hidden></div><div class="aar" id="rAAR" hidden><h3>After-Action Review</h3><div id="aarBody"></div></div><div class="row"><button class="btn main" id="rNext" type="button"></button><button class="btn" id="rLobby" type="button">작전 선택</button><button class="btn" id="rShare" type="button" hidden>📋 결과 복사</button><button class="btn" id="rCard" type="button">🎴 이 판으로 카드 만들기</button><button class="btn" id="rArena" type="button" hidden>🗡️ 이 상황을 대전으로</button><button class="btn" id="rRec" type="button" hidden>📊 이 경보의 기록 보기</button></div></div></div>
+<div class="modal" id="trophyModal" hidden><div class="sheet"><h2>🎖️ 전리품</h2><p class="sub" id="insightNote"></p><div class="shelf" id="items"></div><h3 style="margin:16px 0 6px">배운 것</h3><ul class="codexlist" id="codex"></ul><div class="row"><button class="btn" id="trophyX" type="button">닫기</button></div></div></div>
+<div class="modal" id="guideModal" hidden><div class="sheet guidepanel"><h2>📖 킬체인 해설집</h2><p class="sub">모든 공격 경로와 방어 대책을 한눈에 — 창이 진화하면 방패도 진화해요.</p><div class="guide-tabs"><button class="gtab on" data-gt="ext" type="button">🗡️ 외부 공격 경로</button><button class="gtab" data-gt="flaw" type="button">⬆️ 내부 권한 상승</button></div><div class="guide-body" id="guideBody"></div><div class="row"><button class="btn" id="guideX" type="button">닫기</button></div></div></div>
+<div class="modal" id="concept" hidden><div class="sheet cxpanel"><h2>🧠 복기 — 왜 뚫렸나?</h2><p class="sub" id="cxQ"></p><div class="cxopts" id="cxOpts"></div><div class="cxwhy" id="cxWhy"></div><div class="row"><button class="btn main" id="cxGo" type="button" hidden>보상 받기 ▶</button></div></div></div>
+<div class="modal" id="pauseModal" hidden role="dialog" aria-modal="true" aria-labelledby="pzT"><div class="sheet pzpanel">
+  <h2 id="pzT">⏸ 일시정지</h2>
+  <p class="sub" id="pzWhy"></p>
+  <div class="pzbtns"><button class="btn main" id="pzGo" type="button">계속하기 ▶</button><button class="btn" id="pzRetry" type="button">이 작전 처음부터</button><button class="btn" id="pzQuit" type="button">작전 포기 · 작전 선택으로</button></div>
+  <div class="pzset"><button class="pill" id="pzSnd" type="button"></button><button class="pill" id="pzMotion" type="button"></button></div>
+  <p class="pzkey">Esc로 계속 · 멈춘 동안 추적도·침투도·신호·시간이 모두 정지해요 · 진행은 자동 저장돼요</p>
+</div></div>
+<div class="modal" id="recModal" hidden role="dialog" aria-modal="true" aria-labelledby="recT"><div class="sheet recpanel"><h2 id="recT">📊 플레이 기록 · 사건 조사실</h2><p class="sub">끝낸 작전마다 결과·걸린 시간·난이도가 이 브라우저에 자동으로 쌓여요 (최근 200판). 아래 요약·CSV는 모두 이 브라우저에만 저장되고 어디로도 전송되지 않아요.</p><div id="funnelSummary"></div><div id="recBody"></div><div class="row"><button class="btn" id="recCard" type="button">최근 기록으로 카드 만들기</button><button class="btn" id="recCsv" type="button">CSV 내보내기</button><button class="btn" id="recFunnelCsv" type="button">퍼널 CSV</button><button class="btn" id="recClear" type="button">기록 지우기</button><button class="btn main" id="recX" type="button">닫기</button></div></div></div>
+<div class="modal" id="s2Modal" hidden role="dialog" aria-modal="true"><div class="sheet s2panel"><h2 id="s2Title">🧪 시즌2 — 미끼 문서 경보</h2><div id="s2Body"></div></div></div>
+<div class="modal" id="teachModal" hidden role="dialog" aria-modal="true"><div class="sheet teachpanel"><h2 id="teachTitle"></h2><div id="teachBody"></div><div class="row"><button class="btn main" id="teachGo" type="button">이해했어요 — 응용 시작 ▶</button></div></div></div>
+<div class="toast" id="toast" hidden></div>
+<div class="confetti" id="confetti" hidden></div>
+<div class="loader" id="loader">작전실로 들어가는 중…</div>
+<noscript><p style="padding:20px;color:#f1ede4">이 페이지는 자바스크립트가 필요해요.</p></noscript>
+</body>
+</html>
