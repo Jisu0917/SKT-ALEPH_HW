@@ -2,6 +2,7 @@
 // 실제 상황판(위)과 합성 상황판(재생 실험실)을 같은 renderPanel이 그린다 — 실패 표시를 따로 꾸미지 않는다.
 import { applyTransportResult, classifyTransport, comparisonFor, resetState, retryAfterSeconds, summarize } from './core.mjs';
 import { BROWSER_SOURCE, normalizeKev } from './kev.mjs';
+import { trendPoints } from './trend.mjs';
 import { fixtureRequest, httpGetText, requestWithDeadline } from './transport.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -66,6 +67,37 @@ function drawScene(host, { stale, spears, empty, staleText, quietText }) {
   else if (empty) root.append(el('span', { class: 'a-banner idle', text: '아직 기록 없음' }));
   else if (!attack) root.append(el('span', { class: 'a-banner quiet', text: quietText || '새로 날아온 창 없음' }));
   host.replaceChildren(root);
+}
+
+
+// ── 날짜별 추이 그래프 (일별 표와 같은 원장 행을 쓴다) ──
+function renderTrend(host, rows) {
+  host.replaceChildren();
+  const pts = trendPoints(rows);
+  if (!pts.length) { host.append(el('p', { class: 'muted', text: '그릴 기록이 없습니다. 첫 정상 조회가 저장되면 여기에 나타납니다.' })); return; }
+  const STEP = 76, PADX = 44, TOP = 34, H = 220, BASE = H - 40;
+  const W = Math.max(480, PADX * 2 + (pts.length - 1) * STEP + 40);
+  const vals = pts.map((p) => p.value);
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const yOf = (v) => (hi === lo ? (TOP + BASE) / 2 : BASE - ((v - lo) / (hi - lo)) * (BASE - TOP));
+  const xOf = (i) => (pts.length === 1 ? W / 2 : PADX + i * ((W - PADX * 2) / (pts.length - 1)));
+  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'group', 'aria-label': '날짜별 값 추이', class: 'trendsvg' });
+  root.append(svg('line', { class: 'ax', x1: 12, x2: W - 12, y1: BASE + 8, y2: BASE + 8 }));
+  if (pts.length > 1) root.append(svg('polyline', { class: 'ln', fill: 'none', points: pts.map((p, i) => `${xOf(i)},${yOf(p.value)}`).join(' ') }));
+  pts.forEach((p, i) => {
+    const x = xOf(i), y = yOf(p.value);
+    const label = `${p.date} · ${fmtNum(p.value)}${p.unit || ''}`;
+    const g = svg('g', { class: 'pt', 'data-date': p.date, 'data-value': String(p.value), tabindex: 0, role: 'img', 'aria-label': label },
+      svg('title', {}, label),
+      svg('circle', { cx: x, cy: y, r: 5 }));
+    const v = svg('text', { class: 'tv', x, y: y - 11, 'text-anchor': 'middle' }); v.textContent = fmtNum(p.value);
+    const d = svg('text', { class: 'td', x, y: BASE + 26, 'text-anchor': 'middle' }); d.textContent = p.date;
+    g.append(v, d);
+    root.append(g);
+  });
+  const scroller = el('div', { class: 'trendscroll' }, root);
+  host.append(scroller);
+  scroller.scrollLeft = scroller.scrollWidth;
 }
 
 // ── 상황판 한 벌 그리기 (실제·합성 공용) ──
@@ -208,6 +240,7 @@ function renderLive() {
 
   // 일별 기록
   const rows = ledger.daily_readings;
+  renderTrend($('dailyTrend'), rows);
   table($('dailyTable'), ['기록 날짜 (KST)', '값', '단위', '전일 대비', '출처 시각', '조회 시각', '같은 날 갱신', '원천'], rows.length ? [...rows].reverse().map((row) => {
     const c = comparisonFor(rows, row);
     const dtxt = c.state === 'comparable' ? `${c.signed > 0 ? '+' : c.signed < 0 ? '−' : '±'}${fmtNum(c.magnitude)}` : '—';
