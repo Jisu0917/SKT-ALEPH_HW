@@ -6,7 +6,7 @@ if (!output || output === '.' || output === '/' || output === '..') throw new Er
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 await cp('index.html', join(output, 'index.html'));
-for (const name of ['assignment01', 'assignment02', 'assignment03', 'assignment04']) await cp(name, join(output, name), { recursive: true });
+for (const name of ['assignment01', 'assignment02', 'assignment03', 'assignment04', 'assignment05']) await cp(name, join(output, name), { recursive: true });
 let ledger = resetState();
 if (dataDir) { try { ledger = JSON.parse(await readFile(join(dataDir, 'ledger.json'), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
 await mkdir(join(output, 'assignment04/data'), { recursive: true });

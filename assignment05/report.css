@@ -12,8 +12,10 @@ h1{margin:0;font-size:clamp(22px,3vw,30px)}h2{margin:0 0 6px;font-size:19px;disp
 p{margin:0}.muted{color:var(--muted)}.small{font-size:12.5px}.mono{font-family:var(--mono)}
 .wrap{max-width:1100px;margin:0 auto;padding:0 20px 40px;display:flex;flex-direction:column;gap:16px}
 .card{background:var(--solid);border:1.5px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+.card,.top{overflow-wrap:anywhere}
 .tag{font:700 12px var(--mono);color:var(--honey);border:1.5px solid rgba(242,179,61,.45);border-radius:999px;padding:2px 10px}
 .badge{align-self:flex-start;font:700 13px var(--mono);border:1.5px solid var(--line);border-radius:999px;padding:5px 14px}
+.badge{max-width:100%;overflow-wrap:anywhere}
 .badge.ok{color:var(--ok);border-color:rgba(111,212,154,.5)}.badge.bad{color:var(--bad);border-color:rgba(255,143,126,.6)}
 .btn{display:inline-block;color:#1c1304;background:var(--honey);font-weight:700;text-decoration:none;border-radius:999px;padding:8px 18px;min-height:40px}
 .tablewrap{overflow-x:auto;border:1.5px solid var(--line);border-radius:12px;margin-top:8px}
